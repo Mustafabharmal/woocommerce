@@ -1954,6 +1954,55 @@ class WC_Form_Handler_Test extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox add_to_cart_action() redirects to the cart when the only error notices were added before the request was handled.
+	 *
+	 * @covers WC_Form_Handler::add_to_cart_action()
+	 */
+	public function test_add_to_cart_action_redirects_despite_existing_error_notice(): void {
+		update_option( 'woocommerce_cart_redirect_after_add', 'yes' );
+		$product  = WC_Helper_Product::create_simple_product();
+		$redirect = null;
+		wc_add_notice( 'Existing error.', 'error' );
+
+		$_REQUEST['add-to-cart'] = (string) $product->get_id();
+
+		try {
+			WC_Form_Handler::add_to_cart_action();
+		} catch ( RuntimeException $e ) {
+			$redirect = $e->getMessage();
+		}
+
+		$this->assertSame( wc_get_cart_url(), $redirect, 'An earlier error should not prevent the redirect to the cart.' );
+		$this->assertSame( 1, WC()->cart->get_cart_contents_count(), 'The product should be added to the cart.' );
+		$this->assertTrue( wc_has_notice( 'Existing error.', 'error' ), 'The earlier error should be kept for the cart page.' );
+	}
+
+	/**
+	 * @testdox add_to_cart_action() does not redirect when adding the product produces a new error notice.
+	 *
+	 * @covers WC_Form_Handler::add_to_cart_action()
+	 */
+	public function test_add_to_cart_action_does_not_redirect_on_new_error_notice(): void {
+		update_option( 'woocommerce_cart_redirect_after_add', 'yes' );
+		$product = WC_Helper_Product::create_simple_product();
+		wc_add_notice( 'Existing error.', 'error' );
+		add_action(
+			'woocommerce_add_to_cart',
+			function () {
+				wc_add_notice( 'New error.', 'error' );
+			}
+		);
+
+		$_REQUEST['add-to-cart'] = (string) $product->get_id();
+
+		// A redirect would throw from intercept_redirect() and fail the test.
+		WC_Form_Handler::add_to_cart_action();
+
+		$this->assertSame( 1, WC()->cart->get_cart_contents_count(), 'The product should be added to the cart.' );
+		$this->assertTrue( wc_has_notice( 'New error.', 'error' ), 'The new error should be shown on the current page.' );
+	}
+
+	/**
 	 * @testdox Adding a variable product without a variation links to the product unless the request is for its own page.
 	 *
 	 * @dataProvider provide_variable_product_notice_requests

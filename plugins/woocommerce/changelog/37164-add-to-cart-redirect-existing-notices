@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Redirect to the cart after adding a product even when an earlier, unrelated error notice is still pending.

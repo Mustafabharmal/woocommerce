@@ -1350,6 +1350,9 @@ class WC_Form_Handler {
 
 		wc_nocache_headers();
 
+		// Errors that were already queued are unrelated to this product, so they should not prevent the redirect.
+		$existing_error_count = WC()->session ? wc_notice_count( 'error' ) : 0;
+
 		$product_id        = apply_filters( 'woocommerce_add_to_cart_product_id', absint( wp_unslash( $_REQUEST['add-to-cart'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$was_added_to_cart = false;
 		$adding_to_cart    = wc_get_product( $product_id );
@@ -1371,8 +1374,8 @@ class WC_Form_Handler {
 			$was_added_to_cart = self::add_to_cart_handler_simple( $product_id );
 		}
 
-		// If we added the product to the cart we can now optionally do a redirect.
-		if ( $was_added_to_cart && 0 === wc_notice_count( 'error' ) ) {
+		// If we added the product to the cart without new errors we can now optionally do a redirect.
+		if ( $was_added_to_cart && wc_notice_count( 'error' ) <= $existing_error_count ) {
 			$quantity = empty( $_REQUEST['quantity'] ) ? 1 : wc_stock_amount( wp_unslash( $_REQUEST['quantity'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 			/**
